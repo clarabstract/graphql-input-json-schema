@@ -70,8 +70,7 @@ describeArguments(events, { scalars: { Date: { type: 'string', format: 'date' } 
   `{ anyOf: [schema, { type: 'null' }] }`, since GraphQL accepts an explicit
   `null` there. A non-null type with a default is optional but not nullable.
 - **Scalars.** `String`, `ID` are `string`; `Int` is `integer`; `Float` is
-  `number`; `Boolean` is `boolean`. (GraphQL also takes an integer for `ID`
-  and an integer for `Float`-like text; this doesn't model that: pass an
+  `number`; `Boolean` is `boolean`. (GraphQL also accepts an integer for `ID`; this doesn't model that. Pass an
   override in `scalars` if you want it.) A custom scalar not in `scalars` is
   `{}`, which accepts any value, because the library can't know its wire form;
   it keeps the scalar's description. Pass every custom scalar you care about.
@@ -103,3 +102,4 @@ npm test        # build, type-check, tests
 
 The plan is `C:\agents\solutions\framework-runtime\spec\solution-spec.yaml`,
 component `graphql-input-json-schema`.
+
