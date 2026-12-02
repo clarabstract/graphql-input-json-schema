@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Describes a GraphQL operation's arguments, and any input type, as a self-contained JSON Schema (draft 2020-12)",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.18"
