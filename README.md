@@ -99,9 +99,3 @@ describeArguments(events, { scalars: { Date: { type: 'string', format: 'date' } 
 npm install
 npm test        # build, type-check, tests
 ```
-
-The plan is `C:\agents\solutions\framework-runtime\spec\solution-spec.yaml`,
-component `graphql-input-json-schema`.
-
-
-
