@@ -15,7 +15,7 @@ Schema draft 2020-12, which both accept (it uses only `type`, `anyOf`,
 `oneOf`, `enum`, `properties`, `required`, `items`, `default`, `deprecated`
 and `description`).
 
-It takes graphql-js types (`graphql` is a peer dependency, 16.9 or later) and
+It takes graphql-js types (`graphql` is a peer dependency, ^16.15.0; the tests and type-check run on 16.15.0, and 17 is untested) and
 names nothing above them. It doesn't validate requests and doesn't describe
 responses.
 
@@ -45,7 +45,7 @@ describeArguments(events, { scalars: { Date: { type: 'string', format: 'date' } 
 //       required: ['from'],
 //       additionalProperties: false
 //     },
-//     limit: { type: 'integer', default: 20 },
+//     limit: { type: 'integer', minimum: -2147483648, maximum: 2147483647, default: 20 },
 //     tag: { anyOf: [{ type: 'string' }, { type: 'null' }] }
 //   },
 //   required: ['range'],
@@ -71,9 +71,7 @@ describeArguments(events, { scalars: { Date: { type: 'string', format: 'date' } 
   `null` there. A non-null type with a default is optional but not nullable.
 - **Scalars.** `String`, `ID` are `string`; `Int` is `integer`; `Float` is
   `number`; `Boolean` is `boolean`. (GraphQL also accepts an integer for `ID`; this doesn't model that. Pass an
-  override in `scalars` if you want it.) A custom scalar not in `scalars` is
-  `{}`, which accepts any value, because the library can't know its wire form;
-  it keeps the scalar's description. Pass every custom scalar you care about.
+  override in `scalars` if you want it.) `Int` is also bounded to 32 bits. A custom scalar not in`n  `scalars` is an error naming it, because the library can't know its wire form (and a misspelt key would otherwise silently accept anything); pass `{}` to accept any value. A custom scalar keeps its description.
 - **Enums** are `{ type: 'string', enum: [names] }`, deprecated values
   included.
 - **Lists** are `array`s; item nullability is kept. GraphQL's coercion of a
@@ -92,6 +90,8 @@ describeArguments(events, { scalars: { Date: { type: 'string', format: 'date' } 
   refused with `RecursiveInputTypeError`, naming the path
   (`Ping -> Pong -> Ping`). The same input type used twice side by side is
   fine.
+- **Limits of writing types out in full.** Recursive input types are refused, which includes filter-style inputs with `and`/`or`/`not` fields. And output size multiplies with nesting width and depth (a 5-wide, 8-deep input gives tens of MB), so this suits ordinary command inputs.
+- **Copies.** Every result is built fresh; nothing is shared with the `scalars` map or with other results.
 
 ## Tests
 
@@ -102,4 +102,6 @@ npm test        # build, type-check, tests
 
 The plan is `C:\agents\solutions\framework-runtime\spec\solution-spec.yaml`,
 component `graphql-input-json-schema`.
+
+
 

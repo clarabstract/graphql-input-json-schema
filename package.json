@@ -5,7 +5,7 @@
   "description": "Describes a GraphQL operation's arguments, and any input type, as a self-contained JSON Schema (draft 2020-12)",
   "type": "module",
   "engines": {
-    "node": ">=22.15"
+    "node": ">=22.18"
   },
   "exports": {
     ".": {
@@ -23,11 +23,13 @@
     "test": "npm run build && npm run typecheck && node --test \"test/**/*.test.ts\""
   },
   "peerDependencies": {
-    "graphql": ">=16.9.0"
+    "graphql": "^16.15.0"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
-    "graphql": "17.1.0",
+    "ajv": "8.20.0",
+    "graphql": "16.15.0",
     "typescript": "6.0.3"
   }
 }
+

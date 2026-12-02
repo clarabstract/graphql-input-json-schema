@@ -1,15 +1,14 @@
 import {
-  astFromValue,
   getNamedType,
   getNullableType,
   GraphQLNonNull,
   isSpecifiedScalarType,
+  type GraphQLScalarType,
   isEnumType,
   isInputObjectType,
   isListType,
   isNonNullType,
   isScalarType,
-  valueFromASTUntyped,
   type GraphQLField,
   type GraphQLInputField,
   type GraphQLInputObjectType,
@@ -36,13 +35,21 @@ export class RecursiveInputTypeError extends Error {
 
 const builtInScalars: Record<string, JsonSchema> = {
   String: { type: 'string' },
-  Int: { type: 'integer' },
+  Int: { type: 'integer', minimum: -2147483648, maximum: 2147483647 },
   Float: { type: 'number' },
   Boolean: { type: 'boolean' },
   ID: { type: 'string' },
 };
 
-type Member = Pick<GraphQLInputField, 'name' | 'type' | 'description' | 'default' | 'defaultValue' | 'deprecationReason'>;
+/** Every schema in the output is a copy, so no result shares objects with another or with the caller's map. */
+function scalarSchema(type: GraphQLScalarType, options: Options): JsonSchema {
+  const schema = options.scalars?.[type.name] ?? builtInScalars[type.name];
+  if (!schema) {
+    throw new Error(`No JSON Schema for scalar ${type.name}: add it to options.scalars (a misspelt name would also land here)`);
+  }
+  return structuredClone(schema);
+}
+type Member = Pick<GraphQLInputField, 'name' | 'type' | 'description' | 'defaultValue' | 'deprecationReason'>;
 /** What the walk carries: the options and the input objects currently being written out. */
 interface Walk {
   options: Options;
@@ -64,7 +71,7 @@ function describeMembers(members: readonly Member[], walk: Walk): JsonSchema {
   const required: string[] = [];
   for (const member of members) {
     properties[member.name] = describeMember(member, walk);
-    if (isNonNullType(member.type) && !hasDefault(member)) required.push(member.name);
+    if (isNonNullType(member.type) && member.defaultValue === undefined) required.push(member.name);
   }
   return { type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false };
 }
@@ -79,24 +86,23 @@ function describeMember(member: Member, walk: Walk): JsonSchema {
     ...schema,
     ...(description ? { description } : {}),
     ...(deprecated ? { deprecated: true } : {}),
-    ...(hasDefault(member) ? { default: defaultOf(member) } : {}),
+    ...(member.defaultValue !== undefined ? { default: wireValue(member.defaultValue, member.type) } : {}),
   };
 }
 
-// graphql 17 keeps a default as `default` ({ literal } or { value }); graphql 16 as `defaultValue`.
-function hasDefault(member: Member): boolean {
-  return member.default !== undefined || member.defaultValue !== undefined;
+/** The default as it travels on the wire: enums by name, IDs as strings, custom scalars as they serialize. */
+function wireValue(value: unknown, type: GraphQLInputType): unknown {
+  if (value === null || value === undefined) return null;
+  if (isNonNullType(type)) return wireValue(value, type.ofType);
+  if (isListType(type)) return (Array.isArray(value) ? value : [value]).map((item) => wireValue(item, type.ofType));
+  if (isInputObjectType(type)) {
+    const fields = type.getFields();
+    return Object.fromEntries(
+      Object.entries(value as object).map(([name, item]) => [name, wireValue(item, fields[name]!.type)]),
+    );
+  }
+  return JSON.parse(JSON.stringify(type.serialize(value)));
 }
-
-/** The default as it is written on the wire: enums by name, custom scalars as they serialize. */
-function defaultOf(member: Member): unknown {
-  const ast = member.default?.literal ?? astFromValue(member.default ? member.default.value : member.defaultValue, member.type);
-  return plain(ast ? valueFromASTUntyped(ast) : null);
-}
-
-/** valueFromASTUntyped makes objects without a prototype. */
-const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
-
 /** A nullable type also accepts null. Whether the member may be left out is describeMembers' business. */
 function describeType(type: GraphQLInputType, walk: Walk): JsonSchema {
   const inner = describeNonNull(getNullableType(type) as GraphQLInputType, walk);
@@ -108,7 +114,7 @@ function describeNonNull(type: GraphQLInputType, walk: Walk): JsonSchema {
 
   const named = getNamedType(type);
   let schema: JsonSchema;
-  if (isScalarType(named)) schema = walk.options.scalars?.[named.name] ?? builtInScalars[named.name] ?? {};
+  if (isScalarType(named)) schema = scalarSchema(named, walk.options);
   else if (isEnumType(named)) schema = { type: 'string', enum: named.getValues().map((value) => value.name) };
   else schema = describeObject(named as GraphQLInputObjectType, walk);
   const documented = named.description && !isSpecifiedScalarType(named);
@@ -127,6 +133,8 @@ function describeObject(type: GraphQLInputObjectType, walk: Walk): JsonSchema {
   });
   return { type: 'object', oneOf: branches.map((branch) => ({ ...branch, required: Object.keys(branch.properties as object) })) };
 }
+
+
 
 
 
